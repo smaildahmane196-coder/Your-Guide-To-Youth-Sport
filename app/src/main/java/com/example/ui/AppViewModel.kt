@@ -397,6 +397,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val raw = e.localizedMessage ?: e.message.orEmpty()
         val lower = raw.lowercase()
         return when {
+            "not initialized" in lower || "firebaseapp" in lower -> {
+                if (isArabic) {
+                    "لم يتم تضمين إعدادات Firebase (google-services.json) في نسخة التطبيق هذه. يرجى تحميل الـ APK مباشرةً من AI Studio أو إضافة app/google-services.json في مستودع GitHub قبل البناء."
+                } else {
+                    "Firebase config (google-services.json) was not packaged in this build. Export the APK from AI Studio or add app/google-services.json before building."
+                }
+            }
             "app check" in lower || "attestation" in lower || "403" in lower -> {
                 if (isArabic) {
                     "فشل التحقق الأمني (App Check 403). تأكد من تشغيل التطبيق عبر المعاينة الرسمية أو بنسخة Release الموقّعة بالإنترنت."

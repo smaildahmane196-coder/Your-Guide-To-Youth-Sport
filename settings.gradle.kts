@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Bechar Youth"
+rootProject.name = "Your Guide To Your &Sport"
 
 include(":app")

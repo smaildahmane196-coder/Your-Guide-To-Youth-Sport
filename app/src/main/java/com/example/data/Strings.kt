@@ -86,7 +86,16 @@ data class LocalizedStrings(
     val favoriteLabel: String,
     val municipalityLabel: String,
     val categoryLabel: String,
-    val footerCopy: String
+    val footerCopy: String,
+    val aiSampleQ4: String,
+    val aiNewChat: String,
+    val aiClose: String,
+    val aiCopy: String,
+    val aiCopied: String,
+    val aiOpenChat: String,
+    val aiQuickPromptsLabel: String,
+    val aiListeningPrompt: String,
+    val aiOnlineBadge: String
 )
 
 object AppStrings {
@@ -176,7 +185,16 @@ object AppStrings {
         favoriteLabel = "إضافة إلى المفضلة",
         municipalityLabel = "البلدية",
         categoryLabel = "التصنيف",
-        footerCopy = "© 2026 Your Guide To Youth & Sport in Bechar"
+        footerCopy = "© 2026 Your Guide To Youth & Sport in Bechar",
+        aiSampleQ4 = "ما هي بيوت الشباب المتوفرة للإيواء؟",
+        aiNewChat = "محادثة جديدة",
+        aiClose = "إغلاق",
+        aiCopy = "نسخ",
+        aiCopied = "تم نسخ الإجابة",
+        aiOpenChat = "فتح المحادثة",
+        aiQuickPromptsLabel = "اقتراحات سريعة",
+        aiListeningPrompt = "تحدث الآن، أنا أستمع إليك...",
+        aiOnlineBadge = "متصل بالذكاء الاصطناعي"
     )
 
     val English = LocalizedStrings(
@@ -265,7 +283,16 @@ object AppStrings {
         favoriteLabel = "Toggle favorite",
         municipalityLabel = "Municipality",
         categoryLabel = "Category",
-        footerCopy = "© 2026 Your Guide To Youth & Sport in Bechar"
+        footerCopy = "© 2026 Your Guide To Youth & Sport in Bechar",
+        aiSampleQ4 = "Which youth hostels are available?",
+        aiNewChat = "New Chat",
+        aiClose = "Close",
+        aiCopy = "Copy",
+        aiCopied = "Reply copied",
+        aiOpenChat = "Open Chat",
+        aiQuickPromptsLabel = "Quick Suggestions",
+        aiListeningPrompt = "Speak now, I am listening...",
+        aiOnlineBadge = "AI Connected"
     )
 
     fun get(isArabic: Boolean): LocalizedStrings = if (isArabic) Arabic else English

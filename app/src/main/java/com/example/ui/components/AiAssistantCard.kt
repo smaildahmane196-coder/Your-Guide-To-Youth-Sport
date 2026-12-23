@@ -15,10 +15,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,6 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -51,16 +52,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -109,6 +103,7 @@ fun AiAssistantCard(
     isSpeaking: Boolean,
     onInputChange: (String) -> Unit,
     onSend: (String?) -> Unit,
+    onOpenChat: () -> Unit,
     onRetry: () -> Unit,
     onStartListening: () -> Unit,
     onStopListening: () -> Unit,
@@ -118,13 +113,16 @@ fun AiAssistantCard(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    var isEditingPrompt by remember { mutableStateOf(false) }
-    val focusRequester = remember { FocusRequester() }
 
     val micPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) onStartListening() else onMicPermissionDenied()
+        if (granted) {
+            onStartListening()
+            onOpenChat()
+        } else {
+            onMicPermissionDenied()
+        }
     }
 
     val readableReply = when (aiState) {
@@ -143,20 +141,15 @@ fun AiAssistantCard(
             ) == PackageManager.PERMISSION_GRANTED
             if (granted) {
                 onStartListening()
+                onOpenChat()
             } else {
                 micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
             }
         }
     }
 
-    LaunchedEffect(isEditingPrompt) {
-        if (isEditingPrompt) {
-            focusRequester.requestFocus()
-        }
-    }
-
     val showExactArabicBanner =
-        isArabic && !isEditingPrompt && questionInput.isEmpty() && !isListening && !isSpeaking
+        isArabic && questionInput.isEmpty() && !isListening && !isSpeaking
 
     Column(
         modifier = modifier
@@ -166,12 +159,12 @@ fun AiAssistantCard(
             .border(1.dp, BecharAiBorder, RoundedCornerShape(20.dp))
     ) {
         if (showExactArabicBanner) {
-            // Exact visual match to user's mockup with real LTR-positioned interactive hit-zones overlaid
+            // Exact visual match to user's mockup with clean non-overlapping interactive hit-zones
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .aspectRatio(1146f / 252f)
+                        .aspectRatio(1146f / 235f)
                 ) {
                     val bannerW = maxWidth
                     val bannerH = maxHeight
@@ -179,46 +172,46 @@ fun AiAssistantCard(
                     Image(
                         painter = painterResource(id = R.drawable.img_ai_banner_bg),
                         contentDescription = strings.aiTitle,
-                        contentScale = ContentScale.FillBounds,
-                        modifier = Modifier.fillMaxSize()
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clickable(onClick = onOpenChat)
                     )
 
-                    // Interactive zone 1: White prompt input pill (top-right area)
+                    // Interactive zone 1: Prompt input pill / banner header (top-right area)
                     Box(
                         modifier = Modifier
-                            .offset(x = bannerW * 0.50f, y = bannerH * 0.22f)
-                            .width(bannerW * 0.48f)
-                            .height(48.dp)
-                            .clip(RoundedCornerShape(24.dp))
+                            .offset(x = bannerW * 0.50f, y = 0.dp)
+                            .width(bannerW * 0.50f)
+                            .height(bannerH * 0.48f)
                             .semantics { contentDescription = strings.aiInputHint }
                             .testTag("ai_prompt_activator")
-                            .clickable { isEditingPrompt = true }
+                            .clickable(onClick = onOpenChat)
                     )
 
                     // Interactive zone 2: Glowing green Mic button + "تحدث الآن"
                     Box(
                         modifier = Modifier
-                            .offset(x = bannerW * 0.46f, y = bannerH * 0.42f)
-                            .size(width = bannerW * 0.16f, height = bannerH * 0.56f)
+                            .offset(x = bannerW * 0.44f, y = bannerH * 0.34f)
+                            .size(width = bannerW * 0.17f, height = bannerH * 0.66f)
                             .clip(CircleShape)
                             .semantics { contentDescription = strings.aiSpeakNow }
                             .testTag("ai_mic_button")
                             .clickable(onClick = triggerMic)
                     )
 
-                    // Interactive zone 3: Sample prompt bubble + Play button
+                    // Interactive zone 3: Sample prompt bubble + Play button (bottom-right area)
                     Box(
                         modifier = Modifier
-                            .offset(x = bannerW * 0.62f, y = bannerH * 0.48f)
-                            .width(bannerW * 0.36f)
-                            .height(bannerH * 0.48f)
+                            .offset(x = bannerW * 0.61f, y = bannerH * 0.48f)
+                            .width(bannerW * 0.39f)
+                            .height(bannerH * 0.52f)
                             .clip(RoundedCornerShape(16.dp))
                             .semantics { contentDescription = strings.aiSamplePromptQuery }
                             .testTag("ai_sample_bubble")
                             .clickable {
-                                if (readableReply.isNotBlank()) {
-                                    onReadAloud(readableReply)
-                                } else {
+                                onOpenChat()
+                                if (readableReply.isBlank()) {
                                     onSend(strings.aiSamplePromptQuery)
                                 }
                             }
@@ -226,11 +219,12 @@ fun AiAssistantCard(
                 }
             }
         } else {
-            // Live interactive compose banner (used when typing, listening, speaking, or in English)
+            // Live interactive compose banner (used in English mode or while active)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(204.dp)
+                    .clickable(onClick = onOpenChat)
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.img_ai_robot),
@@ -272,11 +266,11 @@ fun AiAssistantCard(
                     verticalArrangement = Arrangement.SpaceBetween,
                     horizontalAlignment = Alignment.Start
                 ) {
-                    // Header pill badge: "المساعد الذكي ✦"
                     Surface(
                         shape = RoundedCornerShape(22.dp),
                         color = BecharGreen,
-                        shadowElevation = 3.dp
+                        shadowElevation = 3.dp,
+                        onClick = onOpenChat
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp),
@@ -301,14 +295,13 @@ fun AiAssistantCard(
                         }
                     }
 
-                    // Active white prompt input pill
                     Surface(
                         shape = RoundedCornerShape(24.dp),
                         color = BecharWhite.copy(alpha = 0.96f),
                         shadowElevation = 2.dp,
                         modifier = Modifier
                             .fillMaxWidth(0.76f)
-                            .height(44.dp)
+                            .height(48.dp)
                     ) {
                         Row(
                             modifier = Modifier
@@ -343,11 +336,10 @@ fun AiAssistantCard(
                                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                                     keyboardActions = KeyboardActions(onSend = {
                                         onSend(null)
-                                        isEditingPrompt = false
+                                        onOpenChat()
                                     }),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .focusRequester(focusRequester)
                                         .testTag("ai_question_input")
                                 )
                             }
@@ -355,7 +347,7 @@ fun AiAssistantCard(
                                 IconButton(
                                     onClick = {
                                         onSend(null)
-                                        isEditingPrompt = false
+                                        onOpenChat()
                                     },
                                     enabled = aiState !is AiUiState.Loading,
                                     colors = IconButtonDefaults.iconButtonColors(contentColor = BecharGreen),
@@ -371,7 +363,6 @@ fun AiAssistantCard(
                         }
                     }
 
-                    // Bottom row: sample bubble (with Play button on far End/left in RTL) + Glowing Mic
                     Row(
                         modifier = Modifier.fillMaxWidth(0.76f),
                         verticalAlignment = Alignment.CenterVertically,
@@ -384,9 +375,8 @@ fun AiAssistantCard(
                             modifier = Modifier
                                 .weight(1f)
                                 .clickable {
-                                    if (readableReply.isNotBlank()) {
-                                        onReadAloud(readableReply)
-                                    } else {
+                                    onOpenChat()
+                                    if (readableReply.isBlank()) {
                                         onSend(strings.aiSamplePromptQuery)
                                     }
                                 }
@@ -492,7 +482,7 @@ fun AiAssistantCard(
             }
         }
 
-        // Expandable real Firebase AI response panel shown when active
+        // Inline response preview when active + quick button to open full chat sheet
         AnimatedVisibility(visible = aiState !is AiUiState.Idle) {
             Surface(
                 color = if (aiState is AiUiState.Error) BecharErrorContainer else BecharWhite.copy(alpha = 0.96f),
@@ -525,12 +515,16 @@ fun AiAssistantCard(
                         is AiUiState.Streaming -> Text(
                             text = aiState.text,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = BecharDeepTeal
+                            color = BecharDeepTeal,
+                            maxLines = 5,
+                            overflow = TextOverflow.Ellipsis
                         )
                         is AiUiState.Success -> Text(
                             text = aiState.text,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = BecharDeepTeal
+                            color = BecharDeepTeal,
+                            maxLines = 5,
+                            overflow = TextOverflow.Ellipsis
                         )
                         is AiUiState.Error -> {
                             Text(
@@ -557,57 +551,60 @@ fun AiAssistantCard(
                         AiUiState.Idle -> Unit
                     }
 
-                    if (readableReply.isNotBlank() || isSpeaking || isListening) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedButton(
+                            onClick = onOpenChat,
+                            shape = RoundedCornerShape(18.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = BecharGreen,
+                                contentColor = BecharWhite
+                            ),
+                            border = null,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("ai_open_chat_button")
                         ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ChatBubbleOutline,
+                                contentDescription = null,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = strings.aiOpenChat,
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                            )
+                        }
+
+                        if (readableReply.isNotBlank()) {
                             OutlinedButton(
-                                onClick = { if (readableReply.isNotBlank()) onReadAloud(readableReply) },
-                                enabled = readableReply.isNotBlank(),
+                                onClick = {
+                                    if (isSpeaking) onStopAudio() else onReadAloud(readableReply)
+                                },
                                 shape = RoundedCornerShape(18.dp),
                                 colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = BecharMintSoft.copy(alpha = 0.45f),
+                                    containerColor = BecharMintSoft.copy(alpha = 0.5f),
                                     contentColor = BecharDeepTeal
                                 ),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                                 modifier = Modifier
                                     .height(48.dp)
                                     .testTag("ai_listen_button")
                             ) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                                    imageVector = if (isSpeaking) Icons.Rounded.Stop else Icons.AutoMirrored.Rounded.VolumeUp,
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = strings.aiReadAloud,
+                                    text = if (isSpeaking) strings.aiStopAudio else strings.aiReadAloud,
                                     style = MaterialTheme.typography.labelMedium
                                 )
-                            }
-                            if (isSpeaking || isListening) {
-                                OutlinedButton(
-                                    onClick = onStopAudio,
-                                    shape = RoundedCornerShape(18.dp),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        containerColor = BecharWhite,
-                                        contentColor = BecharError
-                                    ),
-                                    modifier = Modifier
-                                        .height(48.dp)
-                                        .testTag("ai_stop_button")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Stop,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(
-                                        text = strings.aiStopAudio,
-                                        style = MaterialTheme.typography.labelMedium
-                                    )
-                                }
                             }
                         }
                     }

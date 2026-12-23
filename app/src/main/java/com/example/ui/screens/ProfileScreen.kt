@@ -135,13 +135,14 @@ fun ProfileScreen(
                         horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Image(
-                            painter = painterResource(id = R.drawable.ic_bechar_launcher_1798018170966),
+                            painter = painterResource(id = R.drawable.ic_youth_space_launcher),
                             contentDescription = strings.appTitle,
-                            contentScale = ContentScale.Crop,
+                            contentScale = ContentScale.Fit,
                             modifier = Modifier
                                 .size(64.dp)
                                 .clip(CircleShape)
                                 .border(2.dp, BecharLine, CircleShape)
+                                .padding(6.dp)
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(

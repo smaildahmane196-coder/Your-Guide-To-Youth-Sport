@@ -9,6 +9,7 @@ import com.google.firebase.ai.type.Content
 import com.google.firebase.ai.type.QuotaExceededException
 import com.google.firebase.ai.type.RequestTimeoutException
 import com.google.firebase.ai.type.ServerException
+import com.google.firebase.ai.type.ServiceDisabledException
 import com.google.firebase.ai.type.ThinkingLevel
 import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
@@ -23,7 +24,7 @@ private const val TAG = "AiAssistantRepo"
 private const val PRIMARY_TIMEOUT_MS = 25_000L
 private const val FALLBACK_TIMEOUT_MS = 35_000L
 
-private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
+private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|500|502|503|504)\\b")
 private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
 private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
     "unavailable",
@@ -35,6 +36,8 @@ private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
     "rate limit",
     "too many requests",
     "deadline exceeded",
+    "internal error",
+    "try again",
 )
 
 interface AiAssistantRepository {
@@ -52,13 +55,17 @@ class FirebaseAiAssistantRepository : AiAssistantRepository {
         text(
             buildString {
                 appendLine(
-                    "You are the Smart Youth & Sport Guide Assistant for Wilaya of Bechar, Algeria."
+                    "You are the professional Smart Youth & Sport Guide Assistant for Wilaya of Bechar, Algeria."
                 )
                 appendLine(
-                    "Answer concisely, warmly, and accurately using ONLY the directory data below. " +
-                        "Respond in the same language as the user's message (default: ${if (isArabic) "Arabic" else "English"}). " +
-                        "Keep replies plain text (no markdown asterisks or heavy formatting) so they sound natural when read aloud by text-to-speech. " +
-                        "If asked about something outside this directory, politely note that you only have data for the 28 youth & sport facilities and 4 courses listed in Bechar."
+                    "Help youth, athletes, and visitors quickly find the best facilities, pools, hostels, sports halls, and training courses in Bechar using ONLY the verified directory below."
+                )
+                appendLine(
+                    "Guidelines: " +
+                        "1) Respond in the exact language of the user's message (default: ${if (isArabic) "Arabic" else "English"}). " +
+                        "2) Keep replies concise, clear, and well-structured using clean line breaks and numbered points (avoid markdown asterisks like ** or # so text reads smoothly on screen and via Text-to-Speech). " +
+                        "3) Mention concrete facility names, municipalities, opening hours, or course dates/locations when relevant, and remind users they can submit a local booking request in the Bookings tab. " +
+                        "4) If asked about anything outside this directory, politely explain that you cover the 28 Bechar youth & sports facilities and 4 training courses listed here."
                 )
                 appendLine()
                 append(BecharGuideData.buildGroundingContext(isArabic))
@@ -76,13 +83,14 @@ class FirebaseAiAssistantRepository : AiAssistantRepository {
             thinkingConfig = thinkingConfig {
                 thinkingLevel = level
             }
-            maxOutputTokens = 1024
+            // Shared with internal thinking tokens; 4096 avoids ResponseStoppedException on longer Arabic replies.
+            maxOutputTokens = 4096
         },
         systemInstruction = systemInstruction(isArabic)
     )
 
     private val primaryArabicModel by lazy {
-        // gemini-4-hydrogen rejects MINIMAL with HTTP 400; LOW keeps latency low safely.
+        // gemini-4-hydrogen rejects MINIMAL with HTTP 400; LOW minimizes latency safely.
         createModel("gemini-4-hydrogen", ThinkingLevel.LOW, isArabic = true)
     }
     private val fallbackArabicModel by lazy {
@@ -99,11 +107,14 @@ class FirebaseAiAssistantRepository : AiAssistantRepository {
         if (e is RequestTimeoutException || e is QuotaExceededException) {
             return true
         }
+        if (e is ServiceDisabledException) {
+            return false
+        }
+        val message = e.message.orEmpty().lowercase()
+        if ("app check" in message || "attestation" in message || NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message)) {
+            return false
+        }
         if (e is ServerException) {
-            val message = e.message.orEmpty().lowercase()
-            if ("app check" in message || NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message)) {
-                return false
-            }
             return TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message) ||
                 TRANSIENT_SERVER_ERROR_PHRASES.any { phrase -> phrase in message }
         }
@@ -150,7 +161,7 @@ class FirebaseAiAssistantRepository : AiAssistantRepository {
                     onChunk(buffer.toString())
                 }
             }
-            buffer.toString()
+            buffer.toString().trim()
         }
     }
 }

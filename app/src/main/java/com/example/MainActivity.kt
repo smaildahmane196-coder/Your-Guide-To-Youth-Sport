@@ -32,6 +32,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.AppDestination
 import com.example.data.AppStrings
 import com.example.ui.AppViewModel
+import com.example.ui.components.AiAssistantSheet
 import com.example.ui.components.BecharNavigationRail
 import com.example.ui.components.BecharTopBar
 import com.example.ui.components.FacilityDetailSheet
@@ -75,9 +76,16 @@ private fun BecharYouthApp(viewModel: AppViewModel) {
     val voiceHelper = remember(context) {
         VoiceHelper(
             context = context,
+            isArabicProvider = { viewModel.uiState.value.isArabic },
             onListeningChanged = { viewModel.setListening(it) },
             onSpeakingChanged = { viewModel.setSpeaking(it) },
-            onSpeechResult = { text -> viewModel.updateAiInput(text) },
+            onSpeechResult = { text, isFinal ->
+                if (isFinal) {
+                    viewModel.askAi(promptOverride = text, openSheet = true)
+                } else {
+                    viewModel.updateAiInput(text)
+                }
+            },
             onSpeechError = { err ->
                 val activeStrings = AppStrings.get(viewModel.uiState.value.isArabic)
                 viewModel.showFeedback(err ?: activeStrings.aiMicUnavailable)
@@ -172,6 +180,7 @@ private fun BecharYouthApp(viewModel: AppViewModel) {
                                         onToggleFavorite = { viewModel.toggleFavorite(it) },
                                         onAiInputChange = { viewModel.updateAiInput(it) },
                                         onAiSend = { override -> viewModel.askAi(override) },
+                                        onOpenAiChat = { viewModel.openAssistantSheet() },
                                         onAiRetry = { viewModel.retryLastAiQuestion() },
                                         onStartListening = {
                                             if (!voiceHelper.startListening(isArabic)) {
@@ -233,7 +242,10 @@ private fun BecharYouthApp(viewModel: AppViewModel) {
                                         bookingsCount = bookings.size,
                                         onLanguageChange = { viewModel.setLanguage(it) },
                                         onClearAllBookings = { viewModel.clearAllBookings() },
-                                        onOpenAssistantHome = { viewModel.navigateTo(AppDestination.HOME) },
+                                        onOpenAssistantHome = {
+                                            viewModel.navigateTo(AppDestination.HOME)
+                                            viewModel.openAssistantSheet()
+                                        },
                                         bottomContentPadding = bottomPadding
                                     )
                                 }
@@ -263,6 +275,40 @@ private fun BecharYouthApp(viewModel: AppViewModel) {
                 onToggleFavorite = { viewModel.toggleFavorite(detailFacility.id) },
                 onDismiss = { viewModel.dismissFacilityDetail() },
                 onBookNow = { viewModel.startBookingFor(detailFacility) }
+            )
+        }
+
+        if (uiState.isAssistantSheetOpen) {
+            AiAssistantSheet(
+                isArabic = isArabic,
+                strings = strings,
+                questionInput = uiState.aiQuestionInput,
+                messages = uiState.aiMessages,
+                aiState = uiState.aiState,
+                isListening = uiState.isListening,
+                isSpeaking = uiState.isSpeaking,
+                onInputChange = { viewModel.updateAiInput(it) },
+                onSend = { override -> viewModel.askAi(override) },
+                onRetry = { viewModel.retryLastAiQuestion() },
+                onClearChat = { viewModel.clearAiConversation() },
+                onStartListening = {
+                    if (!voiceHelper.startListening(isArabic)) {
+                        viewModel.showFeedback(strings.aiMicUnavailable)
+                    }
+                },
+                onStopListening = { voiceHelper.stopListening() },
+                onMicPermissionDenied = { viewModel.showFeedback(strings.aiMicDenied) },
+                onReadAloud = { text ->
+                    if (!voiceHelper.speak(text, isArabic)) {
+                        viewModel.showFeedback(strings.aiTtsUnavailable)
+                    }
+                },
+                onStopAudio = {
+                    voiceHelper.stopSpeaking()
+                    voiceHelper.stopListening()
+                },
+                onCopyMessage = { copiedMsg -> viewModel.showFeedback(copiedMsg) },
+                onDismiss = { viewModel.closeAssistantSheet() }
             )
         }
     }

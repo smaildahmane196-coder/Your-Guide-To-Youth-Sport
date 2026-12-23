@@ -1,6 +1,7 @@
 package com.example.ui
 
 import android.app.Application
+import android.os.Bundle
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -16,9 +17,13 @@ import com.example.data.FacilityCategory
 import com.example.data.local.AppDatabase
 import com.example.data.local.BookingEntity
 import com.example.data.local.BookingRepository
+import com.google.firebase.Firebase
 import com.google.firebase.ai.type.Content
 import com.google.firebase.ai.type.content
+import com.google.firebase.analytics.FirebaseAnalytics
+import com.google.firebase.analytics.analytics
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -38,6 +43,12 @@ sealed interface AiUiState {
     data class Error(val message: String) : AiUiState
 }
 
+data class AiChatMessage(
+    val id: String,
+    val isUser: Boolean,
+    val text: String
+)
+
 data class MainUiState(
     val language: AppLanguage = AppLanguage.AR,
     val destination: AppDestination = AppDestination.HOME,
@@ -48,6 +59,8 @@ data class MainUiState(
     val bookingFacilityId: String = BecharGuideData.facilities.first().id,
     val aiQuestionInput: String = "",
     val aiState: AiUiState = AiUiState.Idle,
+    val aiMessages: List<AiChatMessage> = emptyList(),
+    val isAssistantSheetOpen: Boolean = false,
     val isListening: Boolean = false,
     val isSpeaking: Boolean = false,
     val lastQuestion: String = "",
@@ -61,6 +74,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val prefs = AppPreferences(application)
     private val bookingRepository = BookingRepository(AppDatabase.getInstance(application).bookingDao())
     private val aiRepository: AiAssistantRepository = FirebaseAiAssistantRepository()
+    private val analytics: FirebaseAnalytics? by lazy {
+        runCatching { Firebase.analytics }.getOrNull()
+    }
+
+    private fun logAnalyticsEvent(eventName: String, vararg params: Pair<String, String>) {
+        try {
+            val bundle = Bundle().apply {
+                params.forEach { (key, value) -> putString(key, value) }
+            }
+            analytics?.logEvent(eventName, bundle)
+        } catch (e: Exception) {
+            Log.w(TAG, "Analytics event skipped: $eventName", e)
+        }
+    }
 
     private val _uiState = MutableStateFlow(
         MainUiState(
@@ -88,6 +115,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         )
 
     private val conversationHistory = mutableListOf<Content>()
+    private var aiJob: Job? = null
+    private var messageCounter = 0L
+
+    private fun nextMsgId(): String = "msg_${++messageCounter}_${System.currentTimeMillis()}"
 
     private fun filterFacilities(
         all: List<Facility>,
@@ -130,6 +161,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun navigateTo(destination: AppDestination) {
         _uiState.value = _uiState.value.copy(destination = destination)
+        logAnalyticsEvent(
+            FirebaseAnalytics.Event.SCREEN_VIEW,
+            FirebaseAnalytics.Param.SCREEN_NAME to destination.name
+        )
     }
 
     fun updateSearchQuery(query: String) {
@@ -159,6 +194,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openFacilityDetail(facility: Facility) {
         _uiState.value = _uiState.value.copy(selectedFacility = facility)
+        logAnalyticsEvent(
+            FirebaseAnalytics.Event.SELECT_ITEM,
+            FirebaseAnalytics.Param.ITEM_ID to facility.id,
+            FirebaseAnalytics.Param.ITEM_CATEGORY to facility.category.id
+        )
     }
 
     fun dismissFacilityDetail() {
@@ -197,6 +237,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 )
             )
             _uiState.value = _uiState.value.copy(feedbackMessage = strings.bookingSaved)
+            logAnalyticsEvent(
+                "booking_saved",
+                FirebaseAnalytics.Param.ITEM_ID to facility.id
+            )
         }
     }
 
@@ -234,23 +278,66 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.value = _uiState.value.copy(isSpeaking = speaking)
     }
 
-    fun askAi(promptOverride: String? = null) {
+    fun openAssistantSheet() {
+        _uiState.value = _uiState.value.copy(isAssistantSheetOpen = true)
+        logAnalyticsEvent("ai_assistant_opened")
+    }
+
+    fun closeAssistantSheet() {
+        _uiState.value = _uiState.value.copy(isAssistantSheetOpen = false)
+    }
+
+    fun clearAiConversation() {
+        aiJob?.cancel()
+        aiJob = null
+        conversationHistory.clear()
+        _uiState.value = _uiState.value.copy(
+            aiMessages = emptyList(),
+            aiState = AiUiState.Idle,
+            aiQuestionInput = "",
+            lastQuestion = ""
+        )
+    }
+
+    fun askAi(promptOverride: String? = null, openSheet: Boolean = false) {
         val currentState = _uiState.value
         val prompt = (promptOverride ?: currentState.aiQuestionInput).trim()
         if (prompt.isEmpty()) return
 
+        aiJob?.cancel()
+
+        val userMsg = AiChatMessage(
+            id = nextMsgId(),
+            isUser = true,
+            text = prompt
+        )
+        // Avoid duplicating the exact same trailing user message when retrying after an error
+        val existingMessages = currentState.aiMessages
+        val updatedMessages = if (currentState.aiState is AiUiState.Error &&
+            existingMessages.lastOrNull()?.let { it.isUser && it.text == prompt } == true
+        ) {
+            existingMessages
+        } else {
+            existingMessages + userMsg
+        }
+
         _uiState.value = currentState.copy(
             aiQuestionInput = if (promptOverride != null) currentState.aiQuestionInput else "",
             lastQuestion = prompt,
-            aiState = AiUiState.Loading
+            aiMessages = updatedMessages,
+            aiState = AiUiState.Loading,
+            isAssistantSheetOpen = currentState.isAssistantSheetOpen || openSheet
         )
 
-        viewModelScope.launch {
+        val historySnapshot = conversationHistory.toList()
+        val isArabic = currentState.isArabic
+
+        aiJob = viewModelScope.launch {
             try {
                 val reply = aiRepository.streamReply(
                     question = prompt,
-                    history = conversationHistory.toList(),
-                    isArabic = currentState.isArabic,
+                    history = historySnapshot,
+                    isArabic = isArabic,
                     onChunk = { accumulated ->
                         _uiState.value = _uiState.value.copy(
                             aiState = AiUiState.Streaming(accumulated)
@@ -260,37 +347,41 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 if (reply.isNotBlank()) {
                     conversationHistory.add(content("user") { text(prompt) })
                     conversationHistory.add(content("model") { text(reply) })
-                    // Keep conversation history compact for low latency
                     while (conversationHistory.size > 12) {
                         conversationHistory.removeAt(0)
                     }
-                    _uiState.value = _uiState.value.copy(aiState = AiUiState.Success(reply))
+                    val aiMsg = AiChatMessage(
+                        id = nextMsgId(),
+                        isUser = false,
+                        text = reply
+                    )
+                    _uiState.value = _uiState.value.copy(
+                        aiMessages = _uiState.value.aiMessages + aiMsg,
+                        aiState = AiUiState.Success(reply)
+                    )
                 } else {
-                    val emptyMsg = if (currentState.isArabic) {
-                        "لم يتم إرجاع إجابة من المساعد الذكي."
+                    val emptyMsg = if (isArabic) {
+                        "لم يتم إرجاع إجابة من المساعد الذكي. يرجى المحاولة مرة أخرى."
                     } else {
-                        "The assistant returned an empty response."
+                        "The assistant returned an empty response. Please try again."
                     }
                     _uiState.value = _uiState.value.copy(aiState = AiUiState.Error(emptyMsg))
                 }
             } catch (e: TimeoutCancellationException) {
                 Log.e(TAG, "AI request timed out", e)
-                val timeoutMsg = if (currentState.isArabic) {
-                    "انتهت مهلة الاتصال بالمساعد الذكي. يرجى المحاولة مرة أخرى."
+                val timeoutMsg = if (isArabic) {
+                    "انتهت مهلة الاتصال بالمساعد الذكي. يرجى التحقق من الإنترنت والمحاولة مرة أخرى."
                 } else {
-                    "Assistant request timed out. Please try again."
+                    "Assistant request timed out. Please check your connection and try again."
                 }
                 _uiState.value = _uiState.value.copy(aiState = AiUiState.Error(timeoutMsg))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "AI generation failed", e)
-                val fallbackMsg = if (currentState.isArabic) {
-                    "تعذر الاتصال بالمساعد الذكي: ${e.localizedMessage ?: "خطأ غير معروف"}"
-                } else {
-                    e.localizedMessage ?: "Failed to reach the Smart Assistant."
-                }
-                _uiState.value = _uiState.value.copy(aiState = AiUiState.Error(fallbackMsg))
+                _uiState.value = _uiState.value.copy(
+                    aiState = AiUiState.Error(formatAiError(e, isArabic))
+                )
             }
         }
     }
@@ -299,6 +390,34 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val last = _uiState.value.lastQuestion
         if (last.isNotBlank()) {
             askAi(last)
+        }
+    }
+
+    private fun formatAiError(e: Exception, isArabic: Boolean): String {
+        val raw = e.localizedMessage ?: e.message.orEmpty()
+        val lower = raw.lowercase()
+        return when {
+            "app check" in lower || "attestation" in lower || "403" in lower -> {
+                if (isArabic) {
+                    "فشل التحقق الأمني (App Check 403). تأكد من تشغيل التطبيق عبر المعاينة الرسمية أو بنسخة Release الموقّعة بالإنترنت."
+                } else {
+                    "App Check verification failed (403). Please run from the official preview or a signed Release build."
+                }
+            }
+            "unable to resolve host" in lower || "network" in lower || "connect" in lower || "timeout" in lower -> {
+                if (isArabic) {
+                    "تعذر الاتصال بالإنترنت. يرجى التأكد من الشبكة والمحاولة مرة أخرى."
+                } else {
+                    "Network unavailable. Please check your internet connection and retry."
+                }
+            }
+            else -> {
+                if (isArabic) {
+                    "تعذر الحصول على رد من المساعد الذكي: ${raw.ifBlank { "خطأ غير متوقع" }}"
+                } else {
+                    raw.ifBlank { "Failed to reach the Smart Assistant." }
+                }
+            }
         }
     }
 }

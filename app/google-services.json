@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "336751980912",
+    "project_id": "your-guide-to-youth-sport-apk",
+    "storage_bucket": "your-guide-to-youth-sport-apk.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:336751980912:android:0878ae116febac09e85fb5",
+        "android_client_info": {
+          "package_name": "com.aistudio.becharyouth.kpxmvr"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCduvtf2gIKbvvn8x6wGUcTyL-hVpA5aNs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

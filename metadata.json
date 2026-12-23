@@ -1,0 +1,6 @@
+{
+  "name": "Bechar Youth",
+  "description": "Bilingual Arabic/English guide to youth and sports facilities, training courses, local bookings, and AI voice assistant in Bechar, Algeria.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

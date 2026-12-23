@@ -1,0 +1,30 @@
+package com.example.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+// Approved Youth Space visual identity matched to the attached Bechar UI mockup
+val BecharGreen = Color(0xFF016A4B)
+val BecharGreenDark = Color(0xFF025A40)
+val BecharEmeraldPin = Color(0xFF027A54)
+val BecharDeepTeal = Color(0xFF0A3D31)
+val BecharInk = Color(0xFF0D4236)
+val BecharLime = Color(0xFF76C12B)
+val BecharMint = Color(0xFFEFFAF5)
+val BecharMintNav = Color(0xFFF3FAF7)
+val BecharMintSoft = Color(0xFFC2F0D5)
+val BecharMintPill = Color(0xFFC6F0D8)
+val BecharGold = Color(0xFFF2B83E)
+val BecharGoldText = Color(0xFF523900)
+val BecharMuted = Color(0xFF5E746D)
+val BecharLine = Color(0xFFE2ECE8)
+val BecharBorder = Color(0xFFD0E3DB)
+val BecharBg = Color(0xFFFAFDFB)
+val BecharWhite = Color(0xFFFFFFFF)
+val BecharError = Color(0xFFB33A26)
+val BecharErrorContainer = Color(0xFFFCEBE8)
+val BecharAiStart = Color(0xFFD5F4EA)
+val BecharAiCyan = Color(0xFF9BE0DD)
+val BecharAiEnd = Color(0xFFBCEEE2)
+val BecharAiBorder = Color(0xFFAADFD2)
+val BecharHeroOverlay = Color(0xFF00402E)
+val BecharHeartActive = Color(0xFF027A54)

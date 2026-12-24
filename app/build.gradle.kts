@@ -36,23 +36,23 @@ android {
 
     create("debugConfig") {
         storeFile = file("${rootDir}/debug.keystore")
-        storePassword = "android"
-        keyAlias = "androiddebugkey"
+        buildTypes {
+    release {
+        isCrunchPngs = false
+        isMinifyEnabled = false
+        proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        signingConfig = signingConfigs.findByName("release")
+            ?: signingConfigs.findByName("debugConfig")
+    }
+
+
+    debug {
+        signingConfig = signingConfigs.findByName("debugConfig")
     }
 }
 
-
-    buildTypes {
-        release {
-            isCrunchPngs = false
-            isMinifyEnabled = false
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("release")
-        }
-        debug {
-            signingConfig = signingConfigs.getByName("debugConfig")
-        }
-    }
+        
+    
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

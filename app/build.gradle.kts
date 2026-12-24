@@ -77,8 +77,9 @@ secrets {
 }
 
 googleServices {
-    missingGoogleServicesStrategy = "WARN"
+    missingGoogleServicesStrategy = com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy.WARN
 }
+
 
 dependencies {
     implementation(platform(libs.androidx.compose.bom))

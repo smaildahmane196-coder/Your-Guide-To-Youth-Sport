@@ -69,7 +69,7 @@ android {
             includeAndroidResources = true
         }
     }
-
+}
         
     
 

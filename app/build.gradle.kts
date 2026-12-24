@@ -64,12 +64,14 @@ android {
         buildConfig = true
     }
 
-        testOptions {
+            testOptions {
         unitTests {
-            includeAndroidResources = true
+            // أبقِه فارغًا لتمرير البناء، أو جرّب isIncludeAndroidResources = true فقط إذا كنت تستخدم Robolectric
         }
     }
 }
+        
+
         
     
 

@@ -1,3 +1,11 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.google.devtools.ksp)
+    alias(libs.plugins.secrets)
+    alias(libs.plugins.google.services)
+}
+
 android {
     namespace = "com.aistudio.becharyouth.kpxm"
     compileSdk = 37
@@ -56,9 +64,12 @@ android {
         buildConfig = true
     }
 
-    testOptions {
+        testOptions {
         unitTests {
-            isIncludeAndroidResources = true
+            includeAndroidResources = true
+        }
+    }
+
         }
     }
 }

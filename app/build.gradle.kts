@@ -22,19 +22,25 @@ android {
 
     // Do not remove or modify these signingConfigs...
     signingConfigs {
+    val releaseKeystore = System.getenv("KEYSTORE_PATH")
+        ?: System.getenv("RELEASE_STORE_FILE") // عدّل الاسم ليطابق متغيرك إن وُجد
+
+    if (!releaseKeystore.isNullOrBlank()) {
         create("release") {
-            val keystorePath = System.getenv("KEYSTORE_PATH")
-            storeFile = file(keystorePath)
-            storePassword = System.getenv("STORE_PASSWORD")
-            keyAlias = "upload"
-            keyPassword = System.getenv("KEY_PASSWORD")
-        }
-        create("debugConfig") {
-            storeFile = file("${rootDir}/debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
+            storeFile = file(releaseKeystore)
+            storePassword = System.getenv("STORE_PASSWORD") ?: ""
+            keyAlias = System.getenv("KEY_ALIAS") ?: "upload"
+            keyPassword = System.getenv("KEY_PASSWORD") ?: ""
         }
     }
+
+    create("debugConfig") {
+        storeFile = file("${rootDir}/debug.keystore")
+        storePassword = "android"
+        keyAlias = "androiddebugkey"
+    }
+}
+
 
     buildTypes {
         release {
